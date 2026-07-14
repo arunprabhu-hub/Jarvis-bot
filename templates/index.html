@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JARVIS — Personal Assistant</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#07090f;
+  --surface:rgba(0,15,35,0.8);
+  --border:rgba(0,200,255,0.12);
+  --cyan:#00c8ff;
+  --cyan2:rgba(0,200,255,0.15);
+  --green:#00ffb0;
+  --amber:#ffcc00;
+  --red:#ff4455;
+  --text:#c8e0f0;
+  --muted:#3a6a8a;
+}
+body{
+  font-family:'Segoe UI',system-ui,sans-serif;
+  background:var(--bg);color:var(--text);
+  height:100vh;overflow:hidden;
+  display:grid;
+  grid-template-rows:56px 1fr;
+  grid-template-columns:260px 1fr 300px;
+  grid-template-areas:
+    "topbar topbar topbar"
+    "left   main   right";
+}
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;
+  background-image:
+    linear-gradient(rgba(0,180,255,0.03) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,180,255,0.03) 1px,transparent 1px);
+  background-size:40px 40px;
+}
+
+/* ── TOPBAR ── */
+.topbar{
+  grid-area:topbar;
+  display:flex;align-items:center;gap:16px;
+  padding:0 24px;
+  background:rgba(0,10,25,0.9);
+  border-bottom:1px solid var(--border);
+  z-index:10;
+}
+.logo-dot{width:8px;height:8px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px var(--cyan);animation:blink 2s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+.topbar-title{font-size:13px;letter-spacing:3px;color:var(--cyan);font-weight:500}
+.topbar-time{margin-left:auto;font-size:13px;color:var(--muted);letter-spacing:1px;font-variant-numeric:tabular-nums}
+.topbar-date{font-size:12px;color:#1a4060;margin-left:12px}
+.topbar-weather{
+  display:flex;align-items:center;gap:6px;
+  padding:4px 12px;border-radius:20px;
+  background:var(--cyan2);border:1px solid var(--border);
+  font-size:12px;color:var(--cyan);
+}
+
+/* ── LEFT PANEL — ORB + TASKS ── */
+.left-panel{
+  grid-area:left;
+  display:flex;flex-direction:column;align-items:center;
+  padding:20px 16px;gap:16px;
+  border-right:1px solid var(--border);
+  overflow-y:auto;
+}
+
+/* Orb */
+.orb-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%}
+.ring-outer{
+  width:130px;height:130px;border-radius:50%;
+  border:1px solid rgba(0,200,255,0.15);
+  display:flex;align-items:center;justify-content:center;
+  position:relative;animation:spin 12s linear infinite;
+}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+.ring-outer::before{
+  content:'';position:absolute;width:5px;height:5px;border-radius:50%;
+  background:var(--cyan);box-shadow:0 0 8px var(--cyan);
+  top:3px;left:50%;transform:translateX(-50%);
+}
+.ring-mid{
+  width:106px;height:106px;border-radius:50%;
+  border:1px solid rgba(0,200,255,0.07);
+  display:flex;align-items:center;justify-content:center;
+  animation:spin 8s linear infinite reverse;
+}
+.orb{
+  width:80px;height:80px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#1a6a9a,#0a2040,#000d1a);
+  border:1px solid rgba(0,200,255,0.3);
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:transform 0.2s;
+}
+.orb:hover{transform:scale(1.06)}
+.orb.listening{animation:orbListen 0.5s ease-in-out infinite alternate}
+.orb.speaking{animation:orbSpeak 0.35s ease-in-out infinite alternate}
+.orb.processing{animation:orbProc 1s ease-in-out infinite}
+@keyframes orbListen{from{box-shadow:0 0 15px rgba(0,200,255,0.2)}to{box-shadow:0 0 50px rgba(0,200,255,0.9)}}
+@keyframes orbSpeak{from{box-shadow:0 0 15px rgba(0,255,180,0.2)}to{box-shadow:0 0 50px rgba(0,255,180,0.8)}}
+@keyframes orbProc{0%,100%{box-shadow:0 0 15px rgba(255,200,0,0.2)}50%{box-shadow:0 0 40px rgba(255,200,0,0.7)}}
+.orb-inner{width:40px;height:40px;border-radius:50%;background:radial-gradient(circle,rgba(0,200,255,0.6),rgba(0,100,200,0.15));display:flex;align-items:center;justify-content:center}
+.waveform{display:flex;align-items:center;gap:2px;height:20px}
+.wb{width:3px;border-radius:2px;background:rgba(0,200,255,0.5);height:3px;transition:height 0.1s ease}
+.st-row{display:flex;align-items:center;gap:6px}
+.si{width:5px;height:5px;border-radius:50%;background:#1a3a5a}
+.si.on{background:var(--cyan);box-shadow:0 0 6px var(--cyan)}
+.si.spk{background:var(--green);box-shadow:0 0 6px var(--green)}
+.si.err{background:var(--red);box-shadow:0 0 6px var(--red)}
+.st{font-size:10px;letter-spacing:2px;color:var(--muted);text-transform:uppercase}
+.st.on{color:var(--cyan)}.st.spk{color:var(--green)}.st.err{color:var(--red)}
+
+/* Tasks */
+.section{width:100%}
+.section-hdr{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:10px;
+  font-size:11px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;
+}
+.add-task-form{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.ti{
+  background:rgba(0,20,40,0.8);border:1px solid var(--border);
+  border-radius:6px;padding:7px 10px;color:var(--text);font-size:12px;outline:none;
+  transition:border-color 0.2s;width:100%;
+}
+.ti:focus{border-color:rgba(0,200,255,0.4)}
+.ti::placeholder{color:#1a4060}
+.row2{display:flex;gap:6px}
+.sel{
+  flex:1;background:rgba(0,20,40,0.8);border:1px solid var(--border);
+  border-radius:6px;padding:6px 8px;color:var(--text);font-size:12px;outline:none;
+}
+.btn-sm{
+  padding:6px 12px;border-radius:6px;border:1px solid rgba(0,200,255,0.2);
+  background:rgba(0,100,180,0.2);color:var(--cyan);font-size:11px;
+  cursor:pointer;letter-spacing:1px;transition:background 0.2s;white-space:nowrap;
+}
+.btn-sm:hover{background:rgba(0,150,255,0.25)}
+.task-list{display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto}
+.task-item{
+  display:flex;align-items:flex-start;gap:8px;
+  padding:8px 10px;border-radius:7px;
+  background:rgba(0,15,35,0.6);border:1px solid var(--border);
+  font-size:12px;
+}
+.task-item.done{opacity:0.4}
+.task-item.done .task-title{text-decoration:line-through}
+.task-check{
+  width:14px;height:14px;border-radius:50%;
+  border:1px solid var(--muted);cursor:pointer;
+  flex-shrink:0;margin-top:1px;
+  display:flex;align-items:center;justify-content:center;
+  transition:background 0.2s;
+}
+.task-check:hover{background:rgba(0,200,255,0.15)}
+.task-check.checked{background:var(--cyan);border-color:var(--cyan)}
+.task-title{flex:1;line-height:1.4;color:var(--text)}
+.task-meta{display:flex;gap:4px;align-items:center;margin-top:2px}
+.prio{
+  font-size:10px;padding:1px 6px;border-radius:10px;letter-spacing:0.5px;
+}
+.prio.high{background:rgba(255,68,85,0.15);color:#ff8888;border:1px solid rgba(255,68,85,0.2)}
+.prio.medium{background:rgba(255,200,0,0.1);color:#ffcc66;border:1px solid rgba(255,200,0,0.15)}
+.prio.low{background:rgba(0,200,100,0.1);color:#66ffaa;border:1px solid rgba(0,200,100,0.15)}
+.task-del{
+  font-size:14px;color:#1a3a5a;cursor:pointer;
+  flex-shrink:0;transition:color 0.2s;line-height:1;
+}
+.task-del:hover{color:var(--red)}
+.empty-state{font-size:12px;color:var(--muted);text-align:center;padding:16px 0}
+
+/* ── MAIN — CHAT ── */
+.main-panel{
+  grid-area:main;
+  display:flex;flex-direction:column;
+  overflow:hidden;
+}
+.chat-box{
+  flex:1;overflow-y:auto;
+  padding:20px 24px;
+  display:flex;flex-direction:column;gap:12px;
+  scrollbar-width:thin;scrollbar-color:rgba(0,200,255,0.15) transparent;
+}
+.chat-box::-webkit-scrollbar{width:4px}
+.chat-box::-webkit-scrollbar-thumb{background:rgba(0,200,255,0.15);border-radius:4px}
+.msg{padding:10px 14px;border-radius:10px;font-size:14px;line-height:1.6;max-width:78%;word-break:break-word}
+.msg.user{align-self:flex-end;background:rgba(0,100,180,0.25);border:1px solid rgba(0,150,255,0.2);color:#a0d0ff}
+.msg.bot{align-self:flex-start;background:rgba(0,30,60,0.5);border:1px solid var(--border);color:var(--text)}
+.msg.bot .spk{font-size:10px;color:var(--cyan);margin-bottom:4px;letter-spacing:1px}
+.msg.error{align-self:flex-start;background:rgba(255,50,50,0.08);border:1px solid rgba(255,50,50,0.2);color:#ff9999}
+.typing{align-self:flex-start;display:none;gap:5px;padding:12px 16px;background:rgba(0,30,60,0.5);border:1px solid var(--border);border-radius:10px}
+.typing.show{display:flex}
+.typing span{width:6px;height:6px;background:var(--cyan);border-radius:50%;animation:bounce 1.2s infinite}
+.typing span:nth-child(2){animation-delay:0.2s}.typing span:nth-child(3){animation-delay:0.4s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:0.4}30%{transform:translateY(-6px);opacity:1}}
+
+.input-area{
+  padding:14px 20px;
+  background:rgba(0,10,25,0.8);
+  border-top:1px solid var(--border);
+}
+.quick-chips{display:flex;gap:6px;margin-bottom:10px;overflow-x:auto;padding-bottom:2px}
+.chip{
+  padding:4px 12px;border-radius:20px;font-size:11px;white-space:nowrap;
+  background:var(--cyan2);border:1px solid var(--border);
+  color:var(--cyan);cursor:pointer;transition:background 0.2s;letter-spacing:0.5px;
+}
+.chip:hover{background:rgba(0,200,255,0.25)}
+.input-row{display:flex;gap:8px}
+.ci{
+  flex:1;background:rgba(0,20,40,0.8);border:1px solid var(--border);
+  border-radius:8px;padding:10px 14px;color:var(--text);font-size:14px;outline:none;
+  transition:border-color 0.2s;
+}
+.ci:focus{border-color:rgba(0,200,255,0.4)}
+.ci::placeholder{color:#1a4060}
+.send-btn{
+  padding:10px 20px;border-radius:8px;border:1px solid rgba(0,200,255,0.2);
+  background:rgba(0,100,180,0.3);color:var(--cyan);font-size:13px;
+  cursor:pointer;letter-spacing:1px;transition:background 0.2s;
+}
+.send-btn:hover{background:rgba(0,150,255,0.25)}
+.send-btn:disabled{opacity:0.35;cursor:not-allowed}
+
+/* ── RIGHT PANEL — NEWS ── */
+.right-panel{
+  grid-area:right;
+  display:flex;flex-direction:column;
+  border-left:1px solid var(--border);
+  overflow:hidden;
+}
+.news-header{
+  padding:14px 16px 10px;
+  border-bottom:1px solid var(--border);
+  display:flex;flex-direction:column;gap:8px;
+}
+.news-title{font-size:11px;letter-spacing:2px;color:var(--muted);text-transform:uppercase}
+.cat-tabs{display:flex;gap:6px;overflow-x:auto}
+.cat-tab{
+  padding:4px 10px;border-radius:20px;font-size:11px;white-space:nowrap;
+  background:transparent;border:1px solid var(--border);
+  color:var(--muted);cursor:pointer;transition:all 0.2s;
+}
+.cat-tab.active,.cat-tab:hover{background:var(--cyan2);color:var(--cyan);border-color:rgba(0,200,255,0.3)}
+.news-list{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin;scrollbar-color:rgba(0,200,255,0.1) transparent}
+.news-card{
+  padding:10px 12px;border-radius:8px;
+  background:rgba(0,15,35,0.6);border:1px solid var(--border);
+  cursor:pointer;transition:border-color 0.2s;
+  text-decoration:none;display:block;
+}
+.news-card:hover{border-color:rgba(0,200,255,0.3)}
+.news-src{font-size:10px;color:var(--cyan);letter-spacing:1px;margin-bottom:4px}
+.news-ttl{font-size:12px;color:var(--text);line-height:1.4;margin-bottom:4px}
+.news-time{font-size:10px;color:var(--muted)}
+.news-loading{font-size:12px;color:var(--muted);text-align:center;padding:20px}
+
+/* scrollbars */
+.left-panel::-webkit-scrollbar,.news-list::-webkit-scrollbar,.task-list::-webkit-scrollbar{width:3px}
+.left-panel::-webkit-scrollbar-thumb,.news-list::-webkit-scrollbar-thumb,.task-list::-webkit-scrollbar-thumb{background:rgba(0,200,255,0.1);border-radius:3px}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo-dot"></div>
+  <span class="topbar-title">J.A.R.V.I.S</span>
+  <div class="topbar-weather" id="weatherBadge">⟳ loading...</div>
+  <span class="topbar-date" id="topDate"></span>
+  <span class="topbar-time" id="topTime"></span>
+</div>
+
+<!-- LEFT: ORB + TASKS -->
+<div class="left-panel">
+  <div class="orb-wrap">
+    <div class="ring-outer">
+      <div class="ring-mid">
+        <div class="orb" id="orb" onclick="toggleListen()">
+          <div class="orb-inner">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="rgba(0,200,255,0.9)">
+              <rect x="9" y="2" width="6" height="12" rx="3"/>
+              <path d="M5 10a7 7 0 0014 0" fill="none" stroke="rgba(0,200,255,0.9)" stroke-width="1.5" stroke-linecap="round"/>
+              <line x1="12" y1="17" x2="12" y2="21" stroke="rgba(0,200,255,0.9)" stroke-width="1.5" stroke-linecap="round"/>
+              <line x1="9" y1="21" x2="15" y2="21" stroke="rgba(0,200,255,0.9)" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="st-row">
+      <div class="si" id="si"></div>
+      <span class="st" id="st">tap to speak</span>
+    </div>
+    <div class="waveform">
+      <div class="wb" id="w1"></div><div class="wb" id="w2"></div>
+      <div class="wb" id="w3"></div><div class="wb" id="w4"></div>
+      <div class="wb" id="w5"></div><div class="wb" id="w6"></div>
+      <div class="wb" id="w7"></div>
+    </div>
+  </div>
+
+  <!-- Tasks -->
+  <div class="section">
+    <div class="section-hdr">
+      <span>Tasks</span>
+      <button class="btn-sm" onclick="loadTasks()">↻</button>
+    </div>
+    <div class="add-task-form">
+      <input class="ti" id="taskTitle" placeholder="New task..." onkeydown="if(event.key==='Enter')addTask()"/>
+      <div class="row2">
+        <select class="sel" id="taskPriority">
+          <option value="low">Low</option>
+          <option value="medium" selected>Medium</option>
+          <option value="high">High</option>
+        </select>
+        <input class="ti" id="taskDue" type="date" style="flex:1"/>
+        <button class="btn-sm" onclick="addTask()">ADD</button>
+      </div>
+    </div>
+    <div class="task-list" id="taskList">
+      <div class="empty-state">Loading tasks...</div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN: CHAT -->
+<div class="main-panel">
+  <div class="chat-box" id="chatBox">
+    <div class="msg bot">
+      <div class="spk">JARVIS</div>
+      Good to see you, Arun. I'm fully online — news, weather, and your tasks are loaded. Tap the orb or type to begin.
+    </div>
+  </div>
+  <div class="typing" id="typing"><span></span><span></span><span></span></div>
+
+  <div class="input-area">
+    <div class="quick-chips">
+      <span class="chip" onclick="quickSend('What should I focus on today?')">Today's focus</span>
+      <span class="chip" onclick="quickSend('What is the weather like right now?')">Weather</span>
+      <span class="chip" onclick="quickSend('Give me a quick news summary')">News summary</span>
+      <span class="chip" onclick="quickSend('What are my pending tasks?')">My tasks</span>
+      <span class="chip" onclick="quickSend('Motivate me')">Motivate me</span>
+    </div>
+    <div class="input-row">
+      <input class="ci" id="userInput" placeholder="Ask JARVIS anything..."
+             onkeydown="if(event.key==='Enter'&&!event.shiftKey)sendMsg()"/>
+      <button class="send-btn" id="sendBtn" onclick="sendMsg()">SEND</button>
+    </div>
+  </div>
+</div>
+
+<!-- RIGHT: NEWS -->
+<div class="right-panel">
+  <div class="news-header">
+    <span class="news-title">Live News</span>
+    <div class="cat-tabs">
+      <button class="cat-tab active" onclick="loadNews('general',this)">Top</button>
+      <button class="cat-tab" onclick="loadNews('technology',this)">Tech</button>
+      <button class="cat-tab" onclick="loadNews('business',this)">Business</button>
+      <button class="cat-tab" onclick="loadNews('sports',this)">Sports</button>
+      <button class="cat-tab" onclick="loadNews('health',this)">Health</button>
+    </div>
+  </div>
+  <div class="news-list" id="newsList">
+    <div class="news-loading">Loading headlines...</div>
+  </div>
+</div>
+
+<script>
+// ── STATE ──
+const orb     = document.getElementById('orb');
+const si      = document.getElementById('si');
+const st      = document.getElementById('st');
+const chatBox = document.getElementById('chatBox');
+const sendBtn = document.getElementById('sendBtn');
+const typing  = document.getElementById('typing');
+const waveBars = [1,2,3,4,5,6,7].map(i=>document.getElementById('w'+i));
+let waveInt=null, listening=false, busy=false, rec=null;
+
+// ── CLOCK ──
+function updateClock(){
+  const now = new Date();
+  document.getElementById('topTime').textContent =
+    now.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  document.getElementById('topDate').textContent =
+    now.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── WEATHER ──
+async function loadWeather(){
+  try{
+    const r = await fetch('/weather');
+    const d = await r.json();
+    if(d.error) throw new Error(d.error);
+    document.getElementById('weatherBadge').textContent =
+      `${d.temp}°C  ${d.description}  💧${d.humidity}%  🌬${d.wind}km/h`;
+  }catch(e){
+    document.getElementById('weatherBadge').textContent = 'Weather unavailable';
+  }
+}
+loadWeather();
+setInterval(loadWeather, 10*60*1000); // refresh every 10 min
+
+// ── NEWS ──
+async function loadNews(category, btn){
+  document.querySelectorAll('.cat-tab').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  const list = document.getElementById('newsList');
+  list.innerHTML = '<div class="news-loading">Fetching headlines...</div>';
+  try{
+    const r = await fetch(`/news?category=${category}`);
+    const d = await r.json();
+    if(!d.articles.length){list.innerHTML='<div class="news-loading">No articles found.</div>';return;}
+    list.innerHTML = d.articles.map(a=>`
+      <a class="news-card" href="${a.url}" target="_blank" rel="noopener">
+        <div class="news-src">${a.source}</div>
+        <div class="news-ttl">${a.title}</div>
+        <div class="news-time">${timeAgo(a.publishedAt)}</div>
+      </a>`).join('');
+  }catch(e){
+    list.innerHTML='<div class="news-loading">Failed to load news.</div>';
+  }
+}
+loadNews('general', null);
+
+function timeAgo(iso){
+  if(!iso) return '';
+  const diff = Math.floor((Date.now()-new Date(iso))/60000);
+  if(diff<60) return `${diff}m ago`;
+  if(diff<1440) return `${Math.floor(diff/60)}h ago`;
+  return `${Math.floor(diff/1440)}d ago`;
+}
+
+// ── TASKS ──
+async function loadTasks(){
+  try{
+    const r = await fetch('/tasks');
+    const d = await r.json();
+    renderTasks(d.tasks || []);
+  }catch(e){
+    document.getElementById('taskList').innerHTML='<div class="empty-state">Failed to load tasks.</div>';
+  }
+}
+
+function renderTasks(tasks){
+  const list = document.getElementById('taskList');
+  if(!tasks.length){list.innerHTML='<div class="empty-state">No tasks yet. Add one above.</div>';return;}
+  list.innerHTML = tasks.map(t=>`
+    <div class="task-item ${t.done?'done':''}" id="task-${t.id}">
+      <div class="task-check ${t.done?'checked':''}" onclick="completeTask(${t.id})">
+        ${t.done?'<svg width="10" height="10" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" fill="none" stroke="#07090f" stroke-width="2" stroke-linecap="round"/></svg>':''}
+      </div>
+      <div style="flex:1;min-width:0">
+        <div class="task-title">${t.title}</div>
+        <div class="task-meta">
+          <span class="prio ${t.priority}">${t.priority}</span>
+          ${t.due_date?`<span style="font-size:10px;color:var(--muted)">${formatDate(t.due_date)}</span>`:''}
+        </div>
+      </div>
+      <div class="task-del" onclick="deleteTask(${t.id})">×</div>
+    </div>`).join('');
+}
+
+function formatDate(d){
+  if(!d) return '';
+  return new Date(d).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+}
+
+async function addTask(){
+  const title = document.getElementById('taskTitle').value.trim();
+  if(!title) return;
+  const priority = document.getElementById('taskPriority').value;
+  const due_date = document.getElementById('taskDue').value || null;
+  document.getElementById('taskTitle').value='';
+  document.getElementById('taskDue').value='';
+  try{
+    await fetch('/tasks',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({title,priority,due_date})
+    });
+    loadTasks();
+  }catch(e){alert('Failed to add task.');}
+}
+
+async function completeTask(id){
+  await fetch(`/tasks/${id}/done`,{method:'PATCH'}).catch(()=>{});
+  loadTasks();
+}
+
+async function deleteTask(id){
+  await fetch(`/tasks/${id}`,{method:'DELETE'}).catch(()=>{});
+  loadTasks();
+}
+loadTasks();
+
+// ── STATUS ──
+function setStatus(text,siCls,stCls,orbCls){
+  st.textContent=text;
+  st.className='st'+(stCls?' '+stCls:'');
+  si.className='si'+(siCls?' '+siCls:'');
+  orb.className='orb'+(orbCls?' '+orbCls:'');
+}
+function wave(on){
+  clearInterval(waveInt);
+  if(!on){waveBars.forEach(b=>b.style.height='3px');return;}
+  waveInt=setInterval(()=>waveBars.forEach(b=>b.style.height=Math.floor(Math.random()*16+3)+'px'),110);
+}
+
+// ── MESSAGES ──
+function addMsg(text,type){
+  const d=document.createElement('div');d.className='msg '+type;
+  if(type==='bot'){const s=document.createElement('div');s.className='spk';s.textContent='JARVIS';d.appendChild(s);}
+  d.appendChild(document.createTextNode(text));
+  chatBox.appendChild(d);
+  chatBox.scrollTop=chatBox.scrollHeight;
+}
+
+// ── SPEAK ──
+function speakReply(text){
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  u.rate=1;u.pitch=0.85;
+  const voices=speechSynthesis.getVoices();
+  const pref=voices.find(v=>v.name.toLowerCase().includes('daniel')||v.name.toLowerCase().includes('uk english male'));
+  if(pref) u.voice=pref;
+  setStatus('speaking','spk','spk','speaking');
+  wave(true);
+  const fallback=setTimeout(()=>{endSpeak();},Math.max(text.length*80,4000));
+  u.onend=()=>{clearTimeout(fallback);endSpeak();};
+  speechSynthesis.speak(u);
+}
+function endSpeak(){
+  busy=false;sendBtn.disabled=false;
+  setStatus('tap to speak','','','');wave(false);
+  // reload tasks in case JARVIS was managing them
+  loadTasks();
+}
+
+// ── HANDLE INPUT ──
+async function handleInput(msg){
+  if(busy) return;
+  busy=true;sendBtn.disabled=true;
+  addMsg(msg,'user');
+  setStatus('processing...','on','on','processing');
+  wave(false);
+  typing.classList.add('show');
+  chatBox.scrollTop=chatBox.scrollHeight;
+  try{
+    const r=await fetch('/chat',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({message:msg})
+    });
+    const d=await r.json();
+    typing.classList.remove('show');
+    addMsg(d.reply,'bot');
+    speakReply(d.reply);
+  }catch(e){
+    typing.classList.remove('show');
+    busy=false;sendBtn.disabled=false;
+    addMsg('Connection error — is the Flask server running?','error');
+    setStatus('error','err','err','');wave(false);
+  }
+}
+
+function quickSend(msg){document.getElementById('userInput').value=msg;sendMsg();}
+
+async function sendMsg(){
+  const inp=document.getElementById('userInput');
+  const msg=inp.value.trim();
+  if(!msg||busy) return;
+  inp.value='';
+  await handleInput(msg);
+}
+
+// ── VOICE ──
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function toggleListen(){
+  if(busy) return;
+  if(!SR){setStatus('mic not supported','err','err','');return;}
+  if(listening){rec.stop();return;}
+  rec=new SR();rec.lang='en-US';rec.continuous=false;rec.interimResults=false;
+  rec.onstart=()=>{listening=true;setStatus('listening...','on','on','listening');wave(true);};
+  rec.onresult=e=>{
+    const text=e.results[0][0].transcript.trim();
+    listening=false;wave(false);
+    if(text) handleInput(text);
+    else setStatus('tap to speak','','','');
+  };
+  rec.onerror=e=>{
+    listening=false;wave(false);
+    setStatus(e.error==='not-allowed'?'mic denied':'mic error','err','err','');
+  };
+  rec.onend=()=>{listening=false;};
+  rec.start();
+}
+
+speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices();
+</script>
+</body>
+</html>
